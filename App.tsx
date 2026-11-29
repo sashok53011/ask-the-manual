@@ -89,18 +89,9 @@ const AppContent: React.FC = () => {
     setStatus(AppStatus.Welcome);
   }, []);
 
-  useEffect(() => {
-    // Sync saved provider config to server on app load
-    try {
-      const saved = localStorage.getItem('openai_provider_config');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.baseUrl) {
-          aiService.setProviderConfig(parsed).catch(() => {});
-        }
-      }
-    } catch {}
-  }, []);
+  // NOTE: no auto-sync of localStorage -> server here: the server persists
+  // its own provider-config.json and would otherwise be overwritten by
+  // incomplete localStorage entries on every page load.
 
   const handleUploadAndStartChat = async () => {
     if (files.length === 0) return;

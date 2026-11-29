@@ -160,6 +160,10 @@ async function extractText(buffer: Buffer, fileName: string, mimeType?: string):
 
 async function embedTexts(texts: string[], cfg: ProviderConfig): Promise<number[][]> {
   if (texts.length === 0) return [];
+  if (!cfg.embeddingModel || !cfg.embeddingModel.trim()) {
+    // No embedding model configured (e.g. LM Studio) — fall back to keyword search
+    throw new Error('Embedding model not configured');
+  }
   const url = normalizeBaseUrl(cfg.baseUrl) + '/embeddings';
   const batchSize = 32;
   const out: number[][] = [];

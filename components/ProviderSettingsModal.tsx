@@ -18,10 +18,10 @@ interface ProviderConfig {
 const STORAGE_KEY = 'openai_provider_config';
 
 const defaultConfig: ProviderConfig = {
-  baseUrl: '',
+  baseUrl: 'https://llm.devhorizon.online',
   apiKey: '',
-  chatModel: 'gpt-4o-mini',
-  embeddingModel: 'text-embedding-3-small',
+  chatModel: 'google/gemma-4-26b-a4b-qat',
+  embeddingModel: 'text-embedding-nomic-embed-text-v1.5',
 };
 
 interface ProviderSettingsModalProps {
@@ -41,16 +41,29 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({ is
 
   useEffect(() => {
     if (!isOpen) return;
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setConfig({ ...defaultConfig, ...JSON.parse(saved) });
+    let cancelled = false;
+    (async () => {
+      let serverCfg: any = null;
+      let localCfg: any = null;
+      try {
+        serverCfg = await aiService.getProviderConfig();
+      } catch {}
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) localCfg = JSON.parse(saved);
+      } catch {}
+      if (cancelled) return;
+      // Server config is the source of truth; localStorage only fills gaps when server is empty
+      const base = serverCfg?.baseUrl ? serverCfg : (localCfg?.baseUrl ? localCfg : null);
+      if (base) {
+        setConfig({ ...defaultConfig, ...base });
       } else {
-        aiService.getProviderConfig().then((c) => {
-          setConfig({ ...defaultConfig, ...c });
-        }).catch(() => {});
+        setConfig(defaultConfig);
       }
-    } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
   const update = (key: keyof ProviderConfig, value: string) => {
@@ -224,6 +237,25 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({ is
               }}
             />
             )}
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Embedding Model</label>
+            <input
+              type="text"
+              list="model-list"
+              value={config.embeddingModel}
+              onChange={(e) => update('embeddingModel', e.target.value)}
+              placeholder="пусто = поиск по ключевым словам"
+              className="w-full rounded-lg py-2 px-3 border text-sm"
+              style={{
+                backgroundColor: activeColors.surfaceMuted,
+                borderColor: activeColors.border,
+                color: activeColors.textPrimary,
+              }}
+            />
+            <p className="text-[11px] mt-1 opacity-60">
+              Оставьте пустым, если у провайдера нет embeddings (например, LM Studio) — будет поиск по ключевым словам
+            </p>
           </div>
           {models.length > 0 && (
             <datalist id="model-list">
